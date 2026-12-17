@@ -1,4 +1,4 @@
-# Skate Lab V6 — Sprint 1
+# Skate Lab V6 — Sprint 3
 
 Rama experimental `v6-redesign`. V5 permanece publicada desde `main` y no se modifica. V6 es una aplicación estática local-first, sin servidor de datos, servicios de hosting externos ni credenciales.
 
@@ -16,7 +16,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Abrir la ruta `/skate-progression/` que indique Vite. La navegación por hash permite recargar las rutas sin reescrituras del servidor. El resultado compilado queda en `dist/`, listo para GitHub Pages. No se cambia todavía la configuración de Pages ni se publica V6; el workflow `v6-ci.yml` valida la rama y conserva un artefacto estático de prueba. Para el lanzamiento habrá que cambiar la fuente de Pages a Actions, desplegar `v6/dist` y sustituir cuidadosamente el service worker de V5.
+Abrir la ruta `/skate-progression/` que indique Vite. La navegación por hash permite recargar las rutas sin reescrituras del servidor. El resultado compilado queda en `dist/`, listo para GitHub Pages. No se cambia todavía la configuración de Pages ni se publica V6 como producción; el workflow `v6-ci.yml` valida la rama y conserva un artefacto estático de prueba. Para el lanzamiento habrá que cambiar la fuente de Pages a Actions, desplegar `v6/dist` y sustituir cuidadosamente el service worker de V5.
 
 ## Arquitectura
 
@@ -39,8 +39,7 @@ Intervalos 1, 3, 7, 14, 21, 30 días. Al menos 5 intentos; 80%+ aumenta el inter
 
 ## Pendiente antes de publicar
 
-- Sesiones completas con bloques editables, calendario y estadísticas detalladas.
-- Árbol React Flow con dependencias recomendadas y recorridos opcionales.
+- Calendario y estadísticas detalladas.
 - Revisión del diseño y ergonomía con el usuario.
 - Workbox/PWA: migración del service worker y validación offline en iPhone.
 - Validación de datos reales a partir de un backup del usuario.
@@ -55,4 +54,8 @@ El snapshot V1 de V6 incorpora `sessions` con valor por defecto vacío, por lo q
 
 Hoy genera un plan que se puede ajustar, cambiar de orden, añadir o quitar bloques, y luego iniciar. Durante una sesión se puede cambiar el ejercicio/truco/minutos antes de registrar intentos, saltar o completar bloques, añadir práctica libre y retomar tras una recarga. Se puede terminar anticipadamente sin falsear la ejecución de bloques pendientes. El repaso de un truco dominado ajusta el intervalo solo una vez por día; las series adicionales siguen registrándose como práctica libre. Los minutos son planificados, no un cronómetro ni tiempo medido.
 
-Las sesiones y series previas aparecen en Progreso. Aún no están implementados el árbol interactivo completo, calendario detallado ni el modo offline / instalación V6.
+Las sesiones y series previas aparecen en Progreso. El calendario detallado y el modo offline / instalación V6 siguen pendientes.
+
+## Sprint 3: mapa y rutas
+
+Explorar tiene tres vistas: Mapa (React Flow y Dagre, filtros por familia con bases de otras familias), Ruta (solo los ancestros del truco elegido y lista por niveles) y Lista (búsqueda). El objetivo se guarda en el progreso existente y alimenta las recomendaciones de Hoy. Un truco omitido queda fuera de las sugerencias y de los filtros normales, pero si otro depende de él se conserva en el grafo y se puede reincorporar. Las bases de un truco ya dominado no se exigen otra vez para recomendar una ruta. El catálogo mantiene 47 trucos y 76 conexiones originales. Las dependencias son recomendaciones de aprendizaje, no requisitos rígidos para practicar; la práctica libre sigue disponible.

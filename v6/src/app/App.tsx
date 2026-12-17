@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, lazy, Suspense, type ReactNode } from 'react';
 import { createHashRouter, RouterProvider, Outlet, Link, NavLink, Navigate, useBlocker, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { catalog, families, skillsById } from '../data/catalog';
 import { type Progress, type Skill, today, progressSchema } from '../domain/models';
@@ -6,7 +6,10 @@ import { available, canMaster, nextExercise, reviewsFor, savePractice, suggested
 import { initialReview } from '../domain/retention';
 import { SessionHome, SessionScreen, SessionSummary } from './SessionExperience';
 import { openSession } from '../domain/session';
+import { displayStatus, setGoal, toggleExcluded, routePlan } from '../domain/skillGraph';
 import { useProgress } from '../storage/store';
+
+const Explore=lazy(()=>import('./explore/Explore').then(m=>({default:m.Explore})));
 
 const router=createHashRouter([{path:'/',element:<Shell/>,children:[
   {index:true,element:<Screen page="today"/>},
@@ -21,7 +24,7 @@ export function App(){return <RouterProvider router={router}/>;}
 function Screen({page}:{page:'today'|'explore'|'trick'|'train'|'history'|'session'}){
   const p=useProgress(s=>s.progress);
   if(!p)return null;
-  switch(page){case 'today':return <Today p={p}/>;case 'explore':return <Explore p={p}/>;case 'trick':return <Trick p={p}/>;case 'train':return <Train p={p}/>;case 'history':return <History p={p}/>;case 'session':return <SessionScreen p={p}/>;}
+  switch(page){case 'today':return <Today p={p}/>;case 'explore':return <Suspense fallback={<p role="status">Cargando mapa…</p>}><Explore p={p}/></Suspense>;case 'trick':return <Trick p={p}/>;case 'train':return <Train p={p}/>;case 'history':return <History p={p}/>;case 'session':return <SessionScreen p={p}/>;}
 }
 function Shell(){
   const {progress,busy,error,boot}=useProgress();
@@ -46,36 +49,33 @@ function Heading({eyebrow,title,children}:{eyebrow?:string;title:string;children
   return <div className="heading">{eyebrow&&<p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1>{children}</div>;
 }
 function status(s:Skill,p:Progress){
-  return p.skipped.includes(s.id)?'Omitido':p.mastered[s.id]?'Dominado':!available(s,p)?'Bases pendientes':p.practices.some(x=>x.skillId===s.id)?'Practicando':'Disponible';
+  return displayStatus(s,p);
 }
 function SkillLink({s,p}:{s:Skill;p:Progress}){
   return <Link className="skill-row" to={'/truco/'+s.id}><div><strong>{s.name}</strong><small>{families[s.family]}</small></div><span className={'state '+(p.mastered[s.id]?'done':'')}>{status(s,p)}</span><span aria-hidden="true">›</span></Link>;
 }
 function Today({p}:{p:Progress}){
   const next=suggested(p), due=reviewsFor(p,today());
+  const route=p.goal?routePlan(p.goal,p):null;
   const last=[...p.practices].reverse().sort((a,b)=>b.date.localeCompare(a.date))[0];
   return <>
     <Heading eyebrow={new Intl.DateTimeFormat('es',{weekday:'long',day:'numeric',month:'long'}).format(new Date())} title="Entrenamiento de hoy" />
     <SessionHome key={openSession(p)?.id??'builder'} p={p}/>
+    {p.goal&&skillsById.has(p.goal)&&<section className="panel quick-next"><p className="eyebrow">Tu objetivo</p><h2>{skillsById.get(p.goal)?.name}</h2><p>{route?.targetMastered?'Dominado · continúa repasándolo':route?.targetReady?'Tienes las bases recomendadas':route?.omitted.length?'Tu ruta tiene bases omitidas':(route?.pendingBases.length??0)+' bases pendientes'}</p><Link className="plain-link" to={'/explorar?vista=ruta&truco='+p.goal}>Ver mi ruta →</Link></section>}
     {next&&<section className="panel quick-next"><div><p className="eyebrow">Siguiente ejercicio sugerido</p><h2>{next.name}</h2><p>{nextExercise(next,p).instruction}</p></div><Link className="plain-link" to={'/entrenar?truco='+next.id}>Practicar solo este truco →</Link></section>}
     <section className="panel"><h2>Repasos pendientes <span className="count">{due.length}</span></h2>{due.length?due.map(({skillId,review})=><Link className="skill-row" key={skillId} to={'/entrenar?truco='+skillId+'&modo=repaso'}><div><strong>{skillsById.get(skillId)?.name}</strong><small>{review.lastRate===null?'Primer repaso':'Último resultado: '+Math.round(review.lastRate*100)+'%'}</small></div><span>Practicar →</span></Link>):<p className="muted">No hay repasos programados para hoy.</p>}</section>
     {last&&<section className="panel"><h2>Última práctica</h2><p>{skillsById.get(last.skillId)?.name??last.skillId} · {last.clean}/{last.attempts} · {last.date}</p><Link className="plain-link" to="/progreso">Ver historial</Link></section>}
   </>;
-}
-function Explore({p}:{p:Progress}){
-  const [query,setQuery]=useState(''),[family,setFamily]=useState('all'),[includeSkipped,setIncludeSkipped]=useState(false);
-  const filtered=catalog.filter(s=>(family==='all'||family===s.family)&&(includeSkipped||!p.skipped.includes(s.id))&&s.name.toLowerCase().includes(query.toLowerCase()));
-  return <><Heading title="Explorar"><p>Elige lo que quieras aprender.</p></Heading><section className="panel filters"><input aria-label="Buscar truco" placeholder="Buscar truco…" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Familia" value={family} onChange={e=>setFamily(e.target.value)}><option value="all">Todas las familias</option>{Object.entries(families).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select><label className="check"><input type="checkbox" checked={includeSkipped} onChange={e=>setIncludeSkipped(e.target.checked)}/> Incluir omitidos</label></section><section className="panel"><h2>{filtered.length} trucos</h2>{filtered.map(s=><SkillLink key={s.id} s={s} p={p}/>)}{!filtered.length&&<p>No encontramos trucos.</p>}</section></>;
 }
 function Trick({p}:{p:Progress}){
   const {id}=useParams(),s=id?skillsById.get(id):undefined;
   const {change,busy}=useProgress();
   if(!s)return <Navigate to="/explorar" replace/>;
   const skipped=p.skipped.includes(s.id), mastered=Boolean(p.mastered[s.id]);
-  return <><Link className="plain-link" to="/explorar">← Explorar</Link><Heading eyebrow={families[s.family]} title={s.name}><p>{status(s,p)}</p></Heading><section className="panel"><h2>Ejercicios progresivos</h2>{s.exercises.map((e,i)=><div className="exercise" key={e.id}><span>{i+1}</span><div><h3>{e.title}</h3><p>{e.instruction}</p><Link className="plain-link" to={'/entrenar?truco='+s.id+'&ejercicio='+e.id}>Practicar ejercicio →</Link></div></div>)}</section>
+  return <><Link className="plain-link" to="/explorar">← Explorar</Link><Heading eyebrow={families[s.family]} title={s.name}><p>{status(s,p)}</p></Heading><Link className="route-banner" to={'/explorar?vista=ruta&truco='+s.id}>◎ Ver camino hacia {s.name} <span>→</span></Link><section className="panel"><h2>Ejercicios progresivos</h2>{s.exercises.map((e,i)=><div className="exercise" key={e.id}><span>{i+1}</span><div><h3>{e.title}</h3><p>{e.instruction}</p><Link className="plain-link" to={'/entrenar?truco='+s.id+'&ejercicio='+e.id}>Practicar ejercicio →</Link></div></div>)}</section>
   <section className="panel"><h2>Bases recomendadas</h2>{s.dependencies.map(id=>skillsById.get(id)).map(dep=>dep&&<SkillLink key={dep.id} s={dep} p={p}/>)}{!s.dependencies.length&&<p>No requiere otros trucos.</p>}</section>
   <section className="panel"><h2>Tutoriales</h2>{s.videos.map((v,i)=><a key={i} className="skill-row" href={v.url} target="_blank" rel="noreferrer">{v.title} ↗</a>)}<a className="plain-link" href={'https://www.youtube.com/results?search_query='+encodeURIComponent(s.name+' skateboard tutorial')} target="_blank" rel="noreferrer">Buscar tutoriales en YouTube ↗</a></section>
-  <section className="panel actions"><button disabled={busy||skipped||mastered||p.goal===s.id} onClick={()=>void change(x=>({...x,goal:s.id}))}>{p.goal===s.id?'Objetivo actual':'Elegir como objetivo'}</button>{s.id!=='ride'&&<button disabled={busy} onClick={()=>void change(x=>({...x,skipped:skipped?x.skipped.filter(id=>id!==s.id):[...x.skipped,s.id],goal:!skipped&&x.goal===s.id?null:x.goal}))}>{skipped?'Volver a incluir':'No me interesa por ahora'}</button>}{mastered?<p>Dominado el {p.mastered[s.id]}</p>:<button disabled={busy||!canMaster(s,p)} onClick={()=>void change(x=>({...x,mastered:{...x.mastered,[s.id]:today()},reviews:{...x.reviews,[s.id]:initialReview(today())}}))}>Marcar como dominado</button>}{!mastered&&<p className="muted">Disponible tras dos días de práctica con al menos 80% de aciertos en el ejercicio final y cinco intentos por serie.</p>}</section></>;
+  <section className="panel actions"><button disabled={busy||skipped||mastered||p.goal===s.id} onClick={()=>void change(x=>setGoal(x,s.id))}>{p.goal===s.id?'Objetivo actual':'Elegir como objetivo'}</button>{s.id!=='ride'&&<button disabled={busy} onClick={()=>void change(x=>toggleExcluded(x,s.id))}>{skipped?'Volver a incluir':'No me interesa por ahora'}</button>}{mastered?<p>Dominado el {p.mastered[s.id]}</p>:<button disabled={busy||!canMaster(s,p)} onClick={()=>void change(x=>({...x,mastered:{...x.mastered,[s.id]:today()},reviews:{...x.reviews,[s.id]:initialReview(today())}}))}>Marcar como dominado</button>}{!mastered&&<p className="muted">Disponible tras dos días de práctica con al menos 80% de aciertos en el ejercicio final y cinco intentos por serie.</p>}</section></>;
 }
 function Train({p}:{p:Progress}){
   const [params,setParams]=useSearchParams();

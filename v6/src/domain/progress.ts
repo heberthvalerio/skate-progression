@@ -1,6 +1,7 @@
 import { legacySchema, progressSchema, practiceSchema, type Progress, type Practice, type Skill } from './models';
 import { initialReview, recordReview, dueReviews } from './retention';
 import { catalog, skillsById } from '../data/catalog';
+import { routePlan } from './skillGraph';
 
 export function emptyProgress(): Progress {
   return {version:1,mastered:{},skipped:[],goal:null,practices:[],reviews:{},legacySnapshot:null,sessions:[]};
@@ -48,14 +49,8 @@ export function savePractice(p:Progress,input:Practice):Progress {
 export function suggested(p:Progress):Skill|undefined{
   const options=catalog.filter(s=>available(s,p)&&!p.mastered[s.id]);
   if(p.goal && !p.skipped.includes(p.goal)){
-    const seen=new Set<string>();
-    function walk(id:string):Skill|undefined {
-      if(seen.has(id)||p.mastered[id]||p.skipped.includes(id))return;
-      seen.add(id);const s=skillsById.get(id);if(!s)return;
-      for(const dep of s.dependencies){const result=walk(dep);if(result)return result;}
-      return options.find(x=>x.id===id);
-    }
-    const next=walk(p.goal);if(next)return next;
+    const next=routePlan(p.goal,p).next;
+    if(next)return next;
   }
   for(const item of [...p.practices].reverse().sort((a,b)=>b.date.localeCompare(a.date))){
     const skill=options.find(s=>s.id===item.skillId);if(skill)return skill;
