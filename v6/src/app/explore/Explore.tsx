@@ -83,7 +83,7 @@ export function Explore({p}:{p:Progress}){
       <details className="panel visible-list"><summary>Trucos del mapa ({graph.skills.length})</summary>{graph.skills.map(s=><SkillButton key={s.id} skill={s} p={p} select={inspect} active={selected===s.id}/>)}</details>
     </>}
     {view==='ruta'&&<>
-      <RouteSummary p={p} target={targetSkill} plan={plan} onGoal={()=>void goal(target)} onInspect={inspect} />
+      <RouteSummary p={p} target={targetSkill} plan={plan} onGoal={()=>void goal(target)} onInspect={id=>{inspect(id);document.querySelector('.graph-card')?.scrollIntoView({behavior:'smooth',block:'start'});}} />
       <Legend/>
       <GraphView p={p} graph={plan.graph} selected={routeSelected} target={target} onSelect={inspect} route/>
       <SelectedSkill p={p} s={listSkill} onRoute={()=>chooseTarget(listSkill.id,'ruta')} onGoal={()=>void goal(listSkill.id)} onInspect={id=>{if(plan.graph.skills.some(s=>s.id===id))inspect(id);else chooseTarget(id,'ruta');}}/>
