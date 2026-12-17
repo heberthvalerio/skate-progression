@@ -8,11 +8,14 @@ import { SessionHome, SessionScreen } from './SessionExperience';
 import { openSession, eligibleReview } from '../domain/session';
 import { displayStatus, setGoal, toggleExcluded, routePlan } from '../domain/skillGraph';
 import { useProgress } from '../storage/store';
+import { arcadeSuggestions, openGame } from '../domain/arcade';
 import { allReviews, dayLabel } from '../domain/analytics';
 
 const Explore=lazy(()=>import('./explore/Explore').then(m=>({default:m.Explore})));
 
 const ProgressDashboard=lazy(()=>import('./progress/ProgressDashboard').then(m=>({default:m.ProgressDashboard})));
+
+const Arcade=lazy(()=>import('./arcade/Arcade').then(m=>({default:m.Arcade})));
 
 const router=createHashRouter([{path:'/',element:<Shell/>,children:[
   {index:true,element:<Screen page="today"/>},
@@ -21,13 +24,14 @@ const router=createHashRouter([{path:'/',element:<Shell/>,children:[
   {path:'entrenar',element:<Screen page="train"/>},
   {path:'sesion',element:<Screen page="session"/>},
   {path:'progreso',element:<Screen page="history"/>},
+  {path:'arcade',element:<Screen page="arcade"/>},
   {path:'*',element:<Navigate to="/" replace/>},
 ]}]);
 export function App(){return <RouterProvider router={router}/>;}
-function Screen({page}:{page:'today'|'explore'|'trick'|'train'|'history'|'session'}){
+function Screen({page}:{page:'today'|'explore'|'trick'|'train'|'history'|'session'|'arcade'}){
   const p=useProgress(s=>s.progress);
   if(!p)return null;
-  switch(page){case 'today':return <Today p={p}/>;case 'explore':return <Suspense fallback={<p role="status">Cargando mapa…</p>}><Explore p={p}/></Suspense>;case 'trick':return <Trick p={p}/>;case 'train':return <Train p={p}/>;case 'history':return <Suspense fallback={<p role="status">Cargando progreso…</p>}><ProgressDashboard p={p}/></Suspense>;case 'session':return <SessionScreen p={p}/>;}
+  switch(page){case 'today':return <Today p={p}/>;case 'explore':return <Suspense fallback={<p role="status">Cargando mapa…</p>}><Explore p={p}/></Suspense>;case 'trick':return <Trick p={p}/>;case 'train':return <Train p={p}/>;case 'history':return <Suspense fallback={<p role="status">Cargando progreso…</p>}><ProgressDashboard p={p}/></Suspense>;case 'arcade':return <Suspense fallback={<p role="status">Cargando Arcade…</p>}><Arcade p={p}/></Suspense>;case 'session':return <SessionScreen p={p}/>;}
 }
 function Shell(){
   const {progress,busy,error,boot}=useProgress();
@@ -44,7 +48,7 @@ function Shell(){
       <Outlet/>
     </main>
     <nav className="nav" aria-label="Navegación principal">
-      {[['/','Hoy'],['/explorar','Explorar'],['/entrenar','Entrenar'],['/progreso','Progreso']].map(([url,label])=><NavLink end={url==='/'} key={url} to={url==='/'?'/':url==='/entrenar'&&openSession(progress)?'/sesion':url!}>{label}</NavLink>)}
+      {[['/','Hoy'],['/explorar','Explorar'],['/entrenar','Entrenar'],['/arcade','Arcade'],['/progreso','Progreso']].map(([url,label])=><NavLink end={url==='/'} key={url} to={url==='/'?'/':url==='/entrenar'&&openSession(progress)?'/sesion':url!}>{label}</NavLink>)}
     </nav>
   </>;
 }
@@ -60,6 +64,7 @@ function SkillLink({s,p}:{s:Skill;p:Progress}){
 function Today({p}:{p:Progress}){
   const next=suggested(p), due=reviewsFor(p,today(),Number.MAX_SAFE_INTEGER);
   const route=p.goal?routePlan(p.goal,p):null;
+  const arcadeTip=arcadeSuggestions(p,today())[0],game=openGame(p);
   const last=[...p.practices].reverse().sort((a,b)=>b.date.localeCompare(a.date))[0];
   return <>
     <Heading eyebrow={new Intl.DateTimeFormat('es',{weekday:'long',day:'numeric',month:'long'}).format(new Date())} title="Entrenamiento de hoy" />
@@ -67,6 +72,7 @@ function Today({p}:{p:Progress}){
     {p.goal&&skillsById.has(p.goal)&&<section className="panel quick-next"><p className="eyebrow">Tu objetivo</p><h2>{skillsById.get(p.goal)?.name}</h2><p>{route?.targetMastered?'Dominado · continúa repasándolo':route?.targetReady?'Tienes las bases recomendadas':route?.omitted.length?'Tu ruta tiene bases omitidas':(route?.pendingBases.length??0)+' bases pendientes'}</p><Link className="plain-link" to={'/explorar?vista=ruta&truco='+p.goal}>Ver mi ruta →</Link></section>}
     {next&&<section className="panel quick-next"><div><p className="eyebrow">Siguiente ejercicio sugerido</p><h2>{next.name}</h2><p>{nextExercise(next,p).instruction}</p></div><Link className="plain-link" to={'/entrenar?truco='+next.id}>Practicar solo este truco →</Link></section>}
     <section className="panel"><h2>Repasos pendientes <span className="count">{due.length}</span></h2>{due.length?due.slice(0,3).map(({skillId,review})=><Link className="skill-row" key={skillId} to={'/entrenar?truco='+skillId+'&modo=repaso'}><div><strong>{skillsById.get(skillId)?.name}</strong><small>{review.lastRate===null?'Primer repaso':'Último resultado: '+Math.round(review.lastRate*100)+'%'}</small></div><span>Practicar →</span></Link>):<p className="muted">No hay repasos programados para hoy.</p>}{due.length>3&&<Link className="plain-link" to="/progreso?vista=calendario">Ver todos los repasos ({due.length}) →</Link>}</section>
+    <section className="panel arcade-today"><div className="section-row"><div><h2>{game?'Partida pendiente':'Arcade'}</h2><p className="muted">{game?'Retoma donde quedaste.':'Juega con los trucos que ya dominas.'}</p></div><Link className="plain-link" to="/arcade">{game?'Continuar partida':'Jugar'} →</Link></div>{arcadeTip&&<p><strong>Para mantener:</strong> {skillsById.get(arcadeTip.id)?.name} · {arcadeTip.clean}/{arcadeTip.attempts} intentos limpios en Arcade. <Link className="plain-link" to={'/entrenar?truco='+arcadeTip.id}>Practicar →</Link></p>}</section>
     {last&&<section className="panel"><h2>Última práctica</h2><p>{skillsById.get(last.skillId)?.name??last.skillId} · {last.clean}/{last.attempts} · {last.date}</p><Link className="plain-link" to="/progreso?vista=historial">Ver historial</Link></section>}
   </>;
 }

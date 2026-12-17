@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gameSchema } from './arcadeModels';
 
 export const calendarDate = z.iso.date();
 const id = z.string().min(1);
@@ -61,7 +62,9 @@ export const progressSchema = z.object({
   reviews: z.record(id, reviewSchema),
   legacySnapshot: legacySchema.nullable(),
   sessions: z.array(sessionSchema).default([]),
+  arcadeGames: z.array(gameSchema).default([]),
 }).superRefine((p,ctx)=>{
+  if(p.arcadeGames.filter(g=>g.status!=='finished').length>1||new Set(p.arcadeGames.map(g=>g.id)).size!==p.arcadeGames.length)ctx.addIssue({code:'custom',message:'Partidas duplicadas o simultáneas'});
   if(p.sessions.filter(s=>s.status!=='finished').length>1||new Set(p.sessions.map(s=>s.id)).size!==p.sessions.length)ctx.addIssue({code:'custom',message:'Sesiones duplicadas o simultáneas'});
 });
 export type Progress = z.infer<typeof progressSchema>;

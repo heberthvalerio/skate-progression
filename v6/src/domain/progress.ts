@@ -5,7 +5,7 @@ import { routePlan } from './skillGraph';
 import { allReviews } from './analytics';
 
 export function emptyProgress(): Progress {
-  return {version:1,mastered:{},skipped:[],goal:null,practices:[],reviews:{},legacySnapshot:null,sessions:[]};
+  return {version:1,mastered:{},skipped:[],goal:null,practices:[],reviews:{},legacySnapshot:null,sessions:[],arcadeGames:[]};
 }
 export function migrateLegacy(raw: unknown): Progress {
   if(raw===undefined || raw===null) return emptyProgress();
