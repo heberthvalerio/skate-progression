@@ -1,0 +1,34 @@
+name: Skate Lab V6 CI
+on:
+  push:
+    branches: [v6-redesign]
+    paths: ['v6/**', '.github/workflows/v6-ci.yml']
+  pull_request:
+    branches: [main]
+    paths: ['v6/**', '.github/workflows/v6-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: v6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: v6/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skate-lab-v6-preview
+          path: v6/dist
+          retention-days: 7

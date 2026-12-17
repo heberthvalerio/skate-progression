@@ -1,7 +1,9 @@
+import { test } from 'vitest';
 import { initialReview, recordReview, dueReviews, planMinutes, addDays } from './retention.js';
 function equal(actual: unknown, expected: unknown, name: string) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(name + ': ' + JSON.stringify(actual));
 }
+test('retention intervals and time planning', () => {
 const initial = initialReview('2026-12-16');
 equal(initial.dueOn, '2026-12-17', 'first review');
 const good = recordReview(initial,{date:'2026-12-17',clean:8,attempts:10});
@@ -17,3 +19,6 @@ equal(addDays('2026-12-31',1),'2027-01-01','year rollover');
 let rejected = false;try{recordReview(good,{date:'2026-12-17',clean:8,attempts:10})}catch{rejected=true}equal(rejected,true,'same day');
 rejected=false;try{recordReview(good,{date:'2026-12-20',clean:1,attempts:1})}catch{rejected=true}equal(rejected,true,'small sample');
 console.log('12 retention assertions passed');
+
+
+});
