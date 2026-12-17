@@ -48,3 +48,11 @@ Intervalos 1, 3, 7, 14, 21, 30 días. Al menos 5 intentos; 80%+ aumenta el inter
 ## Preview público de prueba
 
 `VITE_PREVIEW=true npx vite build --base=/skate-progression/preview/ --outDir=dist-preview` genera una copia estática para la carpeta `preview/` de Pages. Esta copia usa IndexedDB `skate-lab-v6-preview`, independiente de V5 y V6 final. Los datos registrados en la preview no se trasladan automáticamente a producción; pueden exportarse manualmente.
+
+## Sprint 2: sesiones
+
+El snapshot V1 de V6 incorpora `sessions` con valor por defecto vacío, por lo que los entrenamientos anteriores, copias JSON y migración V5 siguen siendo compatibles. Una sesión tiene bloques ordenados, minutos planificados, estado activo/pausado/terminado y un borrador de intentos por bloque. Las series guardadas se enlazan a la sesión y al bloque en la misma transacción que limpia el borrador. Cada intento se guarda por separado; el indicador de guardado señala cuando ha terminado la escritura. Las notas se guardan después de una pausa breve al escribir y al pausar o registrar la serie.
+
+Hoy genera un plan que se puede ajustar, cambiar de orden, añadir o quitar bloques, y luego iniciar. Durante una sesión se puede cambiar el ejercicio/truco/minutos antes de registrar intentos, saltar o completar bloques, añadir práctica libre y retomar tras una recarga. Se puede terminar anticipadamente sin falsear la ejecución de bloques pendientes. El repaso de un truco dominado ajusta el intervalo solo una vez por día; las series adicionales siguen registrándose como práctica libre. Los minutos son planificados, no un cronómetro ni tiempo medido.
+
+Las sesiones y series previas aparecen en Progreso. Aún no están implementados el árbol interactivo completo, calendario detallado ni el modo offline / instalación V6.

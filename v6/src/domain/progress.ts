@@ -3,7 +3,7 @@ import { initialReview, recordReview, dueReviews } from './retention';
 import { catalog, skillsById } from '../data/catalog';
 
 export function emptyProgress(): Progress {
-  return {version:1,mastered:{},skipped:[],goal:null,practices:[],reviews:{},legacySnapshot:null};
+  return {version:1,mastered:{},skipped:[],goal:null,practices:[],reviews:{},legacySnapshot:null,sessions:[]};
 }
 export function migrateLegacy(raw: unknown): Progress {
   if(raw===undefined || raw===null) return emptyProgress();
@@ -16,7 +16,7 @@ export function migrateLegacy(raw: unknown): Progress {
       date:log.date,kind:'legacy',attempts:10,clean:log.clean,results:null,note:log.note,
     })),
     reviews:Object.fromEntries(Object.entries(old.master).map(([id,date])=>[id,initialReview(date)])),
-    legacySnapshot:old,
+    legacySnapshot:old,sessions:[],
   });
 }
 export function available(skill: Skill, p: Progress): boolean {

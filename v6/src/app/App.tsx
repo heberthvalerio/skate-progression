@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { createHashRouter, RouterProvider, Outlet, Link, NavLink, Navigate, useBlocker, useParams, useSearchParams } from 'react-router-dom';
+import { createHashRouter, RouterProvider, Outlet, Link, NavLink, Navigate, useBlocker, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { catalog, families, skillsById } from '../data/catalog';
 import { type Progress, type Skill, today, progressSchema } from '../domain/models';
 import { available, canMaster, nextExercise, reviewsFor, savePractice, suggested, migrateLegacy } from '../domain/progress';
-import { initialReview, planMinutes } from '../domain/retention';
+import { initialReview } from '../domain/retention';
+import { SessionHome, SessionScreen, SessionSummary } from './SessionExperience';
+import { openSession } from '../domain/session';
 import { useProgress } from '../storage/store';
 
 const router=createHashRouter([{path:'/',element:<Shell/>,children:[
@@ -11,27 +13,32 @@ const router=createHashRouter([{path:'/',element:<Shell/>,children:[
   {path:'explorar',element:<Screen page="explore"/>},
   {path:'truco/:id',element:<Screen page="trick"/>},
   {path:'entrenar',element:<Screen page="train"/>},
+  {path:'sesion',element:<Screen page="session"/>},
   {path:'progreso',element:<Screen page="history"/>},
   {path:'*',element:<Navigate to="/" replace/>},
 ]}]);
 export function App(){return <RouterProvider router={router}/>;}
-function Screen({page}:{page:'today'|'explore'|'trick'|'train'|'history'}){
+function Screen({page}:{page:'today'|'explore'|'trick'|'train'|'history'|'session'}){
   const p=useProgress(s=>s.progress);
   if(!p)return null;
-  switch(page){case 'today':return <Today p={p}/>;case 'explore':return <Explore p={p}/>;case 'trick':return <Trick p={p}/>;case 'train':return <Train p={p}/>;case 'history':return <History p={p}/>;}
+  switch(page){case 'today':return <Today p={p}/>;case 'explore':return <Explore p={p}/>;case 'trick':return <Trick p={p}/>;case 'train':return <Train p={p}/>;case 'history':return <History p={p}/>;case 'session':return <SessionScreen p={p}/>;}
 }
 function Shell(){
   const {progress,busy,error,boot}=useProgress();
+  const location=useLocation();
+  const inSession=location.pathname==='/sesion';
+  useEffect(()=>{window.scrollTo(0,0);},[location.pathname]);
   useEffect(()=>{void boot();},[boot]);
+  useEffect(()=>{if(!busy||!progress)return;const warn=(e:BeforeUnloadEvent)=>e.preventDefault();window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[busy,progress]);
   if(!progress)return <main className="shell"><h1>Skate Lab</h1>{error?<section className="panel" role="alert"><h2>No se pudo abrir tu progreso</h2><p>No se ha reemplazado la base de datos anterior.</p><details><summary>Detalle técnico</summary>{error}</details><button onClick={()=>void boot()} disabled={busy}>Reintentar</button></section>:<p role="status">Abriendo tu progreso…</p>}</main>;
   return <>
-    <header className="top"><div className="brand">SKATE<span>LAB</span></div><span className="storage"> {busy?'Guardando…':error?'Error al guardar':import.meta.env.VITE_PREVIEW === 'true'?'Vista previa · datos locales':'Datos locales'}</span></header>
-    <main className="shell">
+    <header className={inSession?"top compact-top":"top"}><div className="brand">SKATE<span>LAB</span></div><span className="storage"> {busy?'Guardando…':error?'Error al guardar':import.meta.env.VITE_PREVIEW === 'true'?'Vista previa · datos locales':'Datos locales'}</span></header>
+    <main className={inSession?"shell session-shell":"shell"}>
       {error&&<div className="alert" role="alert">No se guardó el cambio. {error}</div>}
       <Outlet/>
     </main>
     <nav className="nav" aria-label="Navegación principal">
-      {[['/','Hoy'],['/explorar','Explorar'],['/entrenar','Entrenar'],['/progreso','Progreso']].map(([url,label])=><NavLink end={url==='/'} key={url} to={url!}>{label}</NavLink>)}
+      {[['/','Hoy'],['/explorar','Explorar'],['/entrenar','Entrenar'],['/progreso','Progreso']].map(([url,label])=><NavLink end={url==='/'} key={url} to={url==='/'?'/':url==='/entrenar'&&openSession(progress)?'/sesion':url!}>{label}</NavLink>)}
     </nav>
   </>;
 }
@@ -45,17 +52,12 @@ function SkillLink({s,p}:{s:Skill;p:Progress}){
   return <Link className="skill-row" to={'/truco/'+s.id}><div><strong>{s.name}</strong><small>{families[s.family]}</small></div><span className={'state '+(p.mastered[s.id]?'done':'')}>{status(s,p)}</span><span aria-hidden="true">›</span></Link>;
 }
 function Today({p}:{p:Progress}){
-  const [minutes,setMinutes]=useState(60);
-  const next=suggested(p), due=reviewsFor(p,today()), plan=planMinutes(minutes,.3,due.length>0,Boolean(next));
+  const next=suggested(p), due=reviewsFor(p,today());
   const last=[...p.practices].reverse().sort((a,b)=>b.date.localeCompare(a.date))[0];
   return <>
-    <Heading eyebrow={new Intl.DateTimeFormat('es',{weekday:'long',day:'numeric',month:'long'}).format(new Date())} title="A patinar." />
-    {next?<section className="hero"><p className="eyebrow">Tu siguiente ejercicio</p><h2>{next.name}</h2><p className="hero-stage">{nextExercise(next,p).title}</p><p>{nextExercise(next,p).instruction}</p><Link className="primary" to={'/entrenar?truco='+next.id}>Empezar entrenamiento <span aria-hidden="true">→</span></Link><Link className="plain-link" to={'/truco/'+next.id}>Ver todos los ejercicios</Link></section>:<section className="panel"><h2>Elige qué practicar</h2><p>No tienes trucos pendientes disponibles.</p><Link className="primary" to="/explorar">Explorar trucos</Link></section>}
-    <section className="panel"><div className="section-row"><h2>Plan de hoy</h2><select aria-label="Duración de entrenamiento" value={minutes} onChange={e=>setMinutes(Number(e.target.value))}>{[20,30,45,60,90,120].map(m=><option key={m}>{m}</option>)}</select></div>
-      <div className="plan-bar" aria-hidden="true">{Object.values(plan).map((m,i)=><div key={i} style={{flex:m,background:['#8b8e85','#52815f','#e9612b','#6d6b9b'][i]}}/>)}</div>
-      {[['Calentamiento',plan.warmup],['Repaso',plan.review],['Progresión',plan.learning],['Práctica libre',plan.free]].map(([name,m])=><div className="plan-row" key={name}><span>{name}</span><strong>{m} min</strong></div>)}
-      <p className="muted">Rodar y frenar antes de empezar. Ajusta los tiempos a tu ritmo.</p>
-    </section>
+    <Heading eyebrow={new Intl.DateTimeFormat('es',{weekday:'long',day:'numeric',month:'long'}).format(new Date())} title="Entrenamiento de hoy" />
+    <SessionHome key={openSession(p)?.id??'builder'} p={p}/>
+    {next&&<section className="panel quick-next"><div><p className="eyebrow">Siguiente ejercicio sugerido</p><h2>{next.name}</h2><p>{nextExercise(next,p).instruction}</p></div><Link className="plain-link" to={'/entrenar?truco='+next.id}>Practicar solo este truco →</Link></section>}
     <section className="panel"><h2>Repasos pendientes <span className="count">{due.length}</span></h2>{due.length?due.map(({skillId,review})=><Link className="skill-row" key={skillId} to={'/entrenar?truco='+skillId+'&modo=repaso'}><div><strong>{skillsById.get(skillId)?.name}</strong><small>{review.lastRate===null?'Primer repaso':'Último resultado: '+Math.round(review.lastRate*100)+'%'}</small></div><span>Practicar →</span></Link>):<p className="muted">No hay repasos programados para hoy.</p>}</section>
     {last&&<section className="panel"><h2>Última práctica</h2><p>{skillsById.get(last.skillId)?.name??last.skillId} · {last.clean}/{last.attempts} · {last.date}</p><Link className="plain-link" to="/progreso">Ver historial</Link></section>}
   </>;
@@ -77,6 +79,7 @@ function Trick({p}:{p:Progress}){
 }
 function Train({p}:{p:Progress}){
   const [params,setParams]=useSearchParams();
+  if(openSession(p)&&!params.get('truco'))return <Navigate to="/sesion" replace/>;
   const s=skillsById.get(params.get('truco')??'')??suggested(p)??catalog[0]!;
   const review=params.get('modo')==='repaso'&&Boolean(p.mastered[s.id])&&p.reviews[s.id]?.lastReviewedOn!==today();
   const exercise=review?s.exercises.at(-1)!:s.exercises.find(e=>e.id===params.get('ejercicio'))??nextExercise(s,p);
@@ -126,5 +129,6 @@ function History({p}:{p:Progress}){
       await change(()=>restored);
     }catch{setImportError('Archivo inválido. No se reemplazaron tus datos.');}
   }
-  return <><Heading title="Tu progreso"/><div className="stats"><div className="panel"><strong>{Object.keys(p.mastered).length}</strong><small>Dominados</small></div><div className="panel"><strong>{new Set(rows.map(r=>r.date)).size}</strong><small>Días de práctica</small></div></div><section className="panel"><h2>Historial <span className="count">{rows.length}</span></h2>{!rows.length&&<p>Aún no has registrado sesiones.</p>}{rows.map(r=><div key={r.id} className="skill-row"><div><strong>{skillsById.get(r.skillId)?.name??r.skillId}</strong><small>{r.date} · {r.kind==='legacy'?'V5':r.kind==='review'?'Repaso':'Práctica'}</small>{r.note&&<p>{r.note}</p>}</div><strong>{r.clean}/{r.attempts}</strong></div>)}</section><section className="panel"><h2>Copias de seguridad</h2><p className="muted">Los datos se guardan en este dispositivo. Exporta copias para evitar pérdidas o cambiar de dispositivo.</p><button onClick={download}>Exportar JSON</button><label>Importar copia JSON<input disabled={busy} type="file" accept=".json,application/json" onChange={e=>{void upload(e.target.files?.[0]);e.target.value='';}}/></label>{importError&&<p role="alert">{importError}</p>}</section></>;
+  const sessions=[...p.sessions].reverse();
+  return <><Heading title="Tu progreso"/><div className="stats"><div className="panel"><strong>{Object.keys(p.mastered).length}</strong><small>Dominados</small></div><div className="panel"><strong>{new Set(rows.map(r=>r.date)).size}</strong><small>Días de práctica</small></div></div>{sessions.length>0&&<section className="session-history"><h2>Sesiones</h2>{sessions.map(s=><SessionSummary key={s.id} p={p} s={s}/>)}</section>}<section className="panel"><h2>Historial de series <span className="count">{rows.length}</span></h2>{!rows.length&&<p>Aún no has registrado sesiones.</p>}{rows.map(r=><div key={r.id} className="skill-row"><div><strong>{skillsById.get(r.skillId)?.name??r.skillId}</strong><small>{r.date} · {r.kind==='legacy'?'V5':r.kind==='review'?'Repaso':'Práctica'}</small>{r.note&&<p>{r.note}</p>}</div><strong>{r.clean}/{r.attempts}</strong></div>)}</section><section className="panel"><h2>Copias de seguridad</h2><p className="muted">Los datos se guardan en este dispositivo. Exporta copias para evitar pérdidas o cambiar de dispositivo.</p><button onClick={download}>Exportar JSON</button><label>Importar copia JSON<input disabled={busy} type="file" accept=".json,application/json" onChange={e=>{void upload(e.target.files?.[0]);e.target.value='';}}/></label>{importError&&<p role="alert">{importError}</p>}</section></>;
 }
