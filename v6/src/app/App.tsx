@@ -25,7 +25,7 @@ function Shell(){
   useEffect(()=>{void boot();},[boot]);
   if(!progress)return <main className="shell"><h1>Skate Lab</h1>{error?<section className="panel" role="alert"><h2>No se pudo abrir tu progreso</h2><p>No se ha reemplazado la base de datos anterior.</p><details><summary>Detalle técnico</summary>{error}</details><button onClick={()=>void boot()} disabled={busy}>Reintentar</button></section>:<p role="status">Abriendo tu progreso…</p>}</main>;
   return <>
-    <header className="top"><div className="brand">SKATE<span>LAB</span></div><span className="storage"> {busy?'Guardando…':error?'Error al guardar':'Datos locales'}</span></header>
+    <header className="top"><div className="brand">SKATE<span>LAB</span></div><span className="storage"> {busy?'Guardando…':error?'Error al guardar':import.meta.env.VITE_PREVIEW === 'true'?'Vista previa · datos locales':'Datos locales'}</span></header>
     <main className="shell">
       {error&&<div className="alert" role="alert">No se guardó el cambio. {error}</div>}
       <Outlet/>

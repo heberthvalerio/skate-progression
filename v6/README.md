@@ -44,3 +44,7 @@ Intervalos 1, 3, 7, 14, 21, 30 días. Al menos 5 intentos; 80%+ aumenta el inter
 - Revisión del diseño y ergonomía con el usuario.
 - Workbox/PWA: migración del service worker y validación offline en iPhone.
 - Validación de datos reales a partir de un backup del usuario.
+
+## Preview público de prueba
+
+`VITE_PREVIEW=true npx vite build --base=/skate-progression/preview/ --outDir=dist-preview` genera una copia estática para la carpeta `preview/` de Pages. Esta copia usa IndexedDB `skate-lab-v6-preview`, independiente de V5 y V6 final. Los datos registrados en la preview no se trasladan automáticamente a producción; pueden exportarse manualmente.
