@@ -2,6 +2,7 @@ import { legacySchema, progressSchema, practiceSchema, type Progress, type Pract
 import { initialReview, recordReview, dueReviews } from './retention';
 import { catalog, skillsById } from '../data/catalog';
 import { routePlan } from './skillGraph';
+import { allReviews } from './analytics';
 
 export function emptyProgress(): Progress {
   return {version:1,mastered:{},skipped:[],goal:null,practices:[],reviews:{},legacySnapshot:null,sessions:[]};
@@ -57,8 +58,6 @@ export function suggested(p:Progress):Skill|undefined{
   }
   return options[0];
 }
-export function reviewsFor(p:Progress,date:string){
-  return dueReviews(Object.entries(p.reviews).map(([skillId,review])=>({
-    skillId,review,mastered:Boolean(p.mastered[skillId]),interested:!p.skipped.includes(skillId)&&skillsById.has(skillId)
-  })),date);
+export function reviewsFor(p:Progress,date:string,limit=3){
+  return dueReviews(allReviews(p).map(({skillId,review})=>({skillId,review,mastered:true,interested:true})),date,limit);
 }

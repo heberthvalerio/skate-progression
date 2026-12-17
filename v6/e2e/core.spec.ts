@@ -26,6 +26,7 @@ test('mobile: session pause, reload and resume preserves the draft and history',
   await page.getByRole('button',{name:'Completar bloque'}).click();
   await expect(page.getByRole('heading',{name:'¡Buen trabajo!'})).toBeVisible();
   await page.getByRole('link',{name:'Progreso',exact:true}).click();
+  await page.getByRole('button',{name:'Historial',exact:true}).click();
   await expect(page.getByText('1/2',{exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByText('1/2',{exact:true})).toBeVisible();
@@ -51,6 +52,7 @@ test('migrates V5 and schedules only one review while preserving old data',async
   await page.getByRole('link',{name:'Hoy',exact:true}).click();
   await expect(page.getByText('No hay repasos programados para hoy.')).toBeVisible();
   await page.getByRole('link',{name:'Progreso',exact:true}).click();
+  await page.getByRole('button',{name:'Historial',exact:true}).click();
   await expect(page.getByText('5/5',{exact:true})).toBeVisible();
   await expect(page.getByText('9/10',{exact:true})).toBeVisible();
 });
